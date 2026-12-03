@@ -20,6 +20,8 @@ import (
 	"testing"
 
 	"github.com/aws/aws-sdk-go/service/ec2"
+	"github.com/aws/aws-sdk-go/service/elb"
+	"github.com/aws/aws-sdk-go/service/elbv2"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -505,4 +507,101 @@ func newDefaultMutableFeatureGate() (featuregate.MutableFeatureGate, error) {
 	}
 
 	return defaultMutableGate, nil
+}
+
+// TestCloseIdleConnections verifies that closeIdleConnections properly calls
+// CloseIdleConnections on clients that implement the idleCloser interface
+func TestCloseIdleConnections(t *testing.T) {
+	// Test with a client that implements CloseIdleConnections
+	mockClient := &mockIdleCloserClient{closed: false}
+	closeIdleConnections(mockClient)
+	if !mockClient.closed {
+		t.Error("expected CloseIdleConnections to be called on client")
+	}
+
+	// Test with nil client (should not panic)
+	closeIdleConnections(nil)
+}
+
+// mockIdleCloserClient is a mock client that tracks if CloseIdleConnections was called
+type mockIdleCloserClient struct {
+	closed bool
+}
+
+// Implement the awsclient.Client interface methods (stubbed)
+func (m *mockIdleCloserClient) DescribeImages(*ec2.DescribeImagesInput) (*ec2.DescribeImagesOutput, error) {
+	return nil, nil
+}
+func (m *mockIdleCloserClient) DescribeDHCPOptions(*ec2.DescribeDhcpOptionsInput) (*ec2.DescribeDhcpOptionsOutput, error) {
+	return nil, nil
+}
+func (m *mockIdleCloserClient) DescribeVpcs(*ec2.DescribeVpcsInput) (*ec2.DescribeVpcsOutput, error) {
+	return nil, nil
+}
+func (m *mockIdleCloserClient) DescribeSubnets(*ec2.DescribeSubnetsInput) (*ec2.DescribeSubnetsOutput, error) {
+	return nil, nil
+}
+func (m *mockIdleCloserClient) DescribeAvailabilityZones(*ec2.DescribeAvailabilityZonesInput) (*ec2.DescribeAvailabilityZonesOutput, error) {
+	return nil, nil
+}
+func (m *mockIdleCloserClient) DescribeSecurityGroups(*ec2.DescribeSecurityGroupsInput) (*ec2.DescribeSecurityGroupsOutput, error) {
+	return nil, nil
+}
+func (m *mockIdleCloserClient) DescribePlacementGroups(*ec2.DescribePlacementGroupsInput) (*ec2.DescribePlacementGroupsOutput, error) {
+	return nil, nil
+}
+func (m *mockIdleCloserClient) DescribeInstanceTypes(*ec2.DescribeInstanceTypesInput) (*ec2.DescribeInstanceTypesOutput, error) {
+	return nil, nil
+}
+func (m *mockIdleCloserClient) DescribeHosts(*ec2.DescribeHostsInput) (*ec2.DescribeHostsOutput, error) {
+	return nil, nil
+}
+func (m *mockIdleCloserClient) AllocateHosts(*ec2.AllocateHostsInput) (*ec2.AllocateHostsOutput, error) {
+	return nil, nil
+}
+func (m *mockIdleCloserClient) ReleaseHosts(*ec2.ReleaseHostsInput) (*ec2.ReleaseHostsOutput, error) {
+	return nil, nil
+}
+func (m *mockIdleCloserClient) RunInstances(*ec2.RunInstancesInput) (*ec2.Reservation, error) {
+	return nil, nil
+}
+func (m *mockIdleCloserClient) DescribeInstances(*ec2.DescribeInstancesInput) (*ec2.DescribeInstancesOutput, error) {
+	return nil, nil
+}
+func (m *mockIdleCloserClient) TerminateInstances(*ec2.TerminateInstancesInput) (*ec2.TerminateInstancesOutput, error) {
+	return nil, nil
+}
+func (m *mockIdleCloserClient) DescribeVolumes(*ec2.DescribeVolumesInput) (*ec2.DescribeVolumesOutput, error) {
+	return nil, nil
+}
+func (m *mockIdleCloserClient) CreateTags(*ec2.CreateTagsInput) (*ec2.CreateTagsOutput, error) {
+	return nil, nil
+}
+func (m *mockIdleCloserClient) CreatePlacementGroup(*ec2.CreatePlacementGroupInput) (*ec2.CreatePlacementGroupOutput, error) {
+	return nil, nil
+}
+func (m *mockIdleCloserClient) DeletePlacementGroup(*ec2.DeletePlacementGroupInput) (*ec2.DeletePlacementGroupOutput, error) {
+	return nil, nil
+}
+func (m *mockIdleCloserClient) RegisterInstancesWithLoadBalancer(input *elb.RegisterInstancesWithLoadBalancerInput) (*elb.RegisterInstancesWithLoadBalancerOutput, error) {
+	return nil, nil
+}
+func (m *mockIdleCloserClient) ELBv2DescribeLoadBalancers(input *elbv2.DescribeLoadBalancersInput) (*elbv2.DescribeLoadBalancersOutput, error) {
+	return nil, nil
+}
+func (m *mockIdleCloserClient) ELBv2DescribeTargetGroups(input *elbv2.DescribeTargetGroupsInput) (*elbv2.DescribeTargetGroupsOutput, error) {
+	return nil, nil
+}
+func (m *mockIdleCloserClient) ELBv2DescribeTargetHealth(input *elbv2.DescribeTargetHealthInput) (*elbv2.DescribeTargetHealthOutput, error) {
+	return nil, nil
+}
+func (m *mockIdleCloserClient) ELBv2RegisterTargets(input *elbv2.RegisterTargetsInput) (*elbv2.RegisterTargetsOutput, error) {
+	return nil, nil
+}
+func (m *mockIdleCloserClient) ELBv2DeregisterTargets(input *elbv2.DeregisterTargetsInput) (*elbv2.DeregisterTargetsOutput, error) {
+	return nil, nil
+}
+
+func (m *mockIdleCloserClient) CloseIdleConnections() {
+	m.closed = true
 }

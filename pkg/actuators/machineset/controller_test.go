@@ -506,3 +506,62 @@ func newDefaultMutableFeatureGate() (featuregate.MutableFeatureGate, error) {
 
 	return defaultMutableGate, nil
 }
+
+// connTrackingClient stands in for the production awsClient, which releases its
+// session's idle HTTP connections. The fake AWS client does not implement
+// idleCloser, so reconcile's cleanup is unobservable without this.
+type connTrackingClient struct {
+	awsclient.Client
+	closed bool
+}
+
+func (c *connTrackingClient) CloseIdleConnections() {
+	c.closed = true
+}
+
+// TestReconcileClosesIdleConnections guards the leak this cleanup fixes:
+// reconcile builds a new AWS client every pass, so dropping one without
+// releasing its idle connections accumulates HTTP transports and TLS state.
+func TestReconcileClosesIdleConnections(t *testing.T) {
+	testCases := []struct {
+		name         string
+		instanceType string
+	}{
+		{
+			name:         "on the success path",
+			instanceType: "a1.2xlarge",
+		},
+		{
+			// Unknown instance types return early, so only a deferred close runs.
+			name:         "when the instance type is unknown",
+			instanceType: "invalid",
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(tt *testing.T) {
+			g := NewWithT(tt)
+
+			machineSet, err := newTestMachineSet("default", tc.instanceType, nil, machinev1beta1.MachineAuthorityMachineAPI)
+			g.Expect(err).ToNot(HaveOccurred())
+
+			fakeClient, err := fakeawsclient.NewClient(nil, "", "", "")
+			g.Expect(err).ToNot(HaveOccurred())
+
+			trackingClient := &connTrackingClient{Client: fakeClient}
+			awsClientBuilder := func(client client.Client, secretName, namespace, region string, configManagedClient client.Client, regionCache awsclient.RegionCache) (awsclient.Client, error) {
+				return trackingClient, nil
+			}
+
+			r := Reconciler{
+				recorder:           record.NewFakeRecorder(1),
+				AwsClientBuilder:   awsClientBuilder,
+				InstanceTypesCache: NewInstanceTypesCache(),
+			}
+
+			_, err = r.reconcile(machineSet)
+			g.Expect(err).ToNot(HaveOccurred())
+			g.Expect(trackingClient.closed).To(BeTrue(), "reconcile must release the AWS client's idle connections")
+		})
+	}
+}

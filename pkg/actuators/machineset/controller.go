@@ -139,6 +139,12 @@ func isInvalidConfigurationError(err error) bool {
 	return false
 }
 
+// idleCloser is implemented by AWS clients that hold a session whose idle HTTP
+// connections can be released.
+type idleCloser interface {
+	CloseIdleConnections()
+}
+
 func (r *Reconciler) reconcile(machineSet *machinev1beta1.MachineSet) (ctrl.Result, error) {
 	klog.V(3).Infof("%v: Reconciling MachineSet", machineSet.Name)
 	providerConfig, err := utils.ProviderSpecFromRawExtension(machineSet.Spec.Template.Spec.ProviderSpec.Value)
@@ -154,6 +160,12 @@ func (r *Reconciler) reconcile(machineSet *machinev1beta1.MachineSet) (ctrl.Resu
 	if err != nil {
 		return ctrl.Result{}, fmt.Errorf("error creating aws client: %w", err)
 	}
+	// Close idle HTTP connections to prevent memory leak from accumulating connection pools
+	defer func(client awsclient.Client) {
+		if c, ok := client.(idleCloser); ok {
+			c.CloseIdleConnections()
+		}
+	}(awsClient)
 
 	instanceType, err := r.InstanceTypesCache.GetInstanceType(awsClient, providerConfig.Placement.Region, providerConfig.InstanceType)
 	if err != nil {
